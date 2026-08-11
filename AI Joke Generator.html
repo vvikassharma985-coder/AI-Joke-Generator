@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JOKE FORGE — AI Joke Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --bg2: #1a1a1a;
+    --card: #222222;
+    --card-hover: #2a2a2a;
+    --border: #333333;
+    --fg: #f0ece4;
+    --fg-muted: #8a8580;
+    --accent: #f5a623;
+    --accent2: #ff6b4a;
+    --accent3: #4ae8c4;
+    --glow: rgba(245, 166, 35, 0.15);
+    --radius: 14px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated background blobs */
+  .bg-layer {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  }
+  .blob {
+    position: absolute; border-radius: 50%; filter: blur(120px); opacity: 0.12;
+    animation: blobMove 20s ease-in-out infinite alternate;
+  }
+  .blob:nth-child(1) { width: 500px; height: 500px; background: var(--accent); top: -10%; left: -5%; }
+  .blob:nth-child(2) { width: 400px; height: 400px; background: var(--accent2); bottom: -10%; right: -5%; animation-delay: -7s; }
+  .blob:nth-child(3) { width: 300px; height: 300px; background: var(--accent3); top: 40%; left: 50%; animation-delay: -14s; }
+
+  @keyframes blobMove {
+    0% { transform: translate(0, 0) scale(1); }
+    33% { transform: translate(60px, -40px) scale(1.1); }
+    66% { transform: translate(-30px, 50px) scale(0.95); }
+    100% { transform: translate(20px, -20px) scale(1.05); }
+  }
+
+  /* Marquee Header */
+  .marquee-wrap {
+    background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent), var(--accent2));
+    background-size: 300% 100%;
+    animation: marqueeGrad 6s linear infinite;
+    padding: 6px 0;
+    overflow: hidden;
+    position: relative; z-index: 10;
+  }
+  @keyframes marqueeGrad {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 300% 50%; }
+  }
+  .marquee-text {
+    display: flex; gap: 60px; white-space: nowrap;
+    animation: scrollMarquee 25s linear infinite;
+    font-family: 'Syne', sans-serif; font-weight: 800; font-size: 12px;
+    text-transform: uppercase; letter-spacing: 3px; color: #0f0f0f;
+  }
+  @keyframes scrollMarquee {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  /* Header */
+  header {
+    position: relative; z-index: 10;
+    padding: 40px 24px 20px;
+    text-align: center;
+  }
+  .logo {
+    font-family: 'Syne', sans-serif; font-weight: 800;
+    font-size: clamp(36px, 7vw, 64px);
+    line-height: 1;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 8px;
+  }
+  .subtitle {
+    color: var(--fg-muted); font-size: 15px; font-weight: 300;
+    letter-spacing: 0.5px;
+  }
+
+  /* Main Container */
+  .container {
+    position: relative; z-index: 10;
+    max-width: 1100px; margin: 0 auto;
+    padding: 20px 24px 80px;
+  }
+
+  /* Category Grid */
+  .section-label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 3px;
+    color: var(--fg-muted); margin-bottom: 16px; font-weight: 600;
+  }
+  .cat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 10px; margin-bottom: 32px;
+  }
+  .cat-card {
+    background: var(--card); border: 1.5px solid var(--border);
+    border-radius: var(--radius); padding: 18px 12px;
+    text-align: center; cursor: pointer;
+    transition: all 0.25s ease; position: relative; overflow: hidden;
+  }
+  .cat-card::before {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(135deg, transparent, rgba(255,255,255,0.03));
+    opacity: 0; transition: opacity 0.25s;
+  }
+  .cat-card:hover { border-color: var(--fg-muted); transform: translateY(-2px); }
+  .cat-card:hover::before { opacity: 1; }
+  .cat-card.active {
+    border-color: var(--accent);
+    background: linear-gradient(135deg, rgba(245,166,35,0.08), rgba(255,107,74,0.05));
+    box-shadow: 0 0 30px rgba(245,166,35,0.08);
+  }
+  .cat-icon {
+    font-size: 26px; margin-bottom: 8px; display: block;
+    transition: transform 0.3s ease;
+  }
+  .cat-card:hover .cat-icon { transform: scale(1.15); }
+  .cat-card.active .cat-icon { transform: scale(1.15); }
+  .cat-name { font-size: 13px; font-weight: 600; letter-spacing: 0.3px; }
+
+  /* Parameters Panel */
+  .params-panel {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 24px;
+    margin-bottom: 28px; display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+  }
+  .param-group label {
+    display: block; font-size: 11px; text-transform: uppercase;
+    letter-spacing: 2px; color: var(--fg-muted); margin-bottom: 10px; font-weight: 600;
+  }
+  .param-btns {
+    display: flex; gap: 6px; flex-wrap: wrap;
+  }
+  .param-btn {
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--fg-muted); border-radius: 8px;
+    padding: 7px 14px; font-size: 13px; cursor: pointer;
+    font-family: inherit; transition: all 0.2s;
+  }
+  .param-btn:hover { border-color: var(--fg-muted); color: var(--fg); }
+  .param-btn.active {
+    background: var(--accent); border-color: var(--accent);
+    color: #0f0f0f; font-weight: 600;
+  }
+
+  /* Sub-topic select */
+  .sub-select {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    color: var(--fg); border-radius: 8px; padding: 8px 12px;
+    font-family: inherit; font-size: 13px; cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%238a8580' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+  }
+  .sub-select:focus { outline: none; border-color: var(--accent); }
+
+  /* Generate Button */
+  .gen-btn-wrap { text-align: center; margin-bottom: 28px; }
+  .gen-btn {
+    font-family: 'Syne', sans-serif; font-weight: 800;
+    font-size: 16px; text-transform: uppercase; letter-spacing: 2px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #0f0f0f; border: none; border-radius: 60px;
+    padding: 16px 52px; cursor: pointer;
+    transition: all 0.3s ease; position: relative; overflow: hidden;
+  }
+  .gen-btn::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .gen-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(245,166,35,0.3); }
+  .gen-btn:hover::after { opacity: 1; }
+  .gen-btn span { position: relative; z-index: 1; }
+  .gen-btn:active { transform: translateY(0) scale(0.98); }
+  .gen-btn.loading span { opacity: 0; }
+  .gen-btn.loading::before {
+    content: ''; position: absolute; top: 50%; left: 50%;
+    width: 22px; height: 22px; margin: -11px 0 0 -11px;
+    border: 3px solid rgba(15,15,15,0.2); border-top-color: #0f0f0f;
+    border-radius: 50%; animation: spin 0.6s linear infinite; z-index: 2;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Joke Display */
+  .joke-stage {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 20px; padding: 40px 36px;
+    margin-bottom: 28px; min-height: 200px;
+    position: relative; overflow: hidden;
+    transition: border-color 0.3s;
+  }
+  .joke-stage.has-joke { border-color: rgba(245,166,35,0.3); }
+  .joke-stage .corner-tag {
+    position: absolute; top: 16px; right: 20px;
+    font-size: 10px; text-transform: uppercase; letter-spacing: 2px;
+    color: var(--accent); font-weight: 600; opacity: 0.7;
+  }
+  .joke-placeholder {
+    text-align: center; color: var(--fg-muted); padding: 40px 20px;
+  }
+  .joke-placeholder i { font-size: 48px; margin-bottom: 16px; display: block; opacity: 0.3; }
+  .joke-placeholder p { font-size: 15px; }
+  .joke-content { display: none; }
+  .joke-content.visible { display: block; animation: fadeUp 0.4s ease; }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .joke-text {
+    font-size: 20px; line-height: 1.6; font-weight: 400;
+    margin-bottom: 8px; white-space: pre-wrap;
+  }
+  .joke-punchline {
+    font-size: 22px; line-height: 1.5; font-weight: 700;
+    color: var(--accent); margin-top: 16px;
+    min-height: 30px;
+  }
+  .joke-punchline .cursor-blink {
+    display: inline-block; width: 2px; height: 1em;
+    background: var(--accent); margin-left: 2px;
+    animation: blink 0.7s step-end infinite; vertical-align: text-bottom;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* Joke Actions */
+  .joke-actions {
+    display: flex; gap: 10px; margin-top: 24px; flex-wrap: wrap;
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .joke-actions.visible { opacity: 1; }
+  .action-btn {
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--fg-muted); border-radius: 10px;
+    padding: 10px 18px; font-size: 13px; cursor: pointer;
+    font-family: inherit; display: flex; align-items: center; gap: 7px;
+    transition: all 0.2s;
+  }
+  .action-btn:hover { border-color: var(--fg-muted); color: var(--fg); transform: translateY(-1px); }
+  .action-btn.liked { border-color: var(--accent3); color: var(--accent3); }
+  .action-btn.disliked { border-color: var(--accent2); color: var(--accent2); }
+  .action-btn.laugh-btn:hover {
+    border-color: var(--accent); color: var(--accent);
+    box-shadow: 0 0 20px rgba(245,166,35,0.15);
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(80px);
+    background: var(--card); border: 1px solid var(--border);
+    color: var(--fg); padding: 12px 24px; border-radius: 12px;
+    font-size: 14px; z-index: 1000; pointer-events: none;
+    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.4s;
+    opacity: 0; box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  /* History */
+  .history-section { margin-top: 8px; }
+  .history-toggle {
+    background: none; border: none; color: var(--fg-muted);
+    font-family: inherit; font-size: 13px; cursor: pointer;
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 0; transition: color 0.2s;
+  }
+  .history-toggle:hover { color: var(--fg); }
+  .history-toggle i { transition: transform 0.3s; }
+  .history-toggle.open i { transform: rotate(180deg); }
+  .history-list {
+    display: none; margin-top: 12px;
+    max-height: 360px; overflow-y: auto;
+    scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+  }
+  .history-list.open { display: block; animation: fadeUp 0.3s ease; }
+  .history-item {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 18px; margin-bottom: 8px;
+    cursor: pointer; transition: all 0.2s; position: relative;
+  }
+  .history-item:hover { border-color: var(--fg-muted); }
+  .history-item .hi-cat {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 2px;
+    color: var(--accent); font-weight: 600; margin-bottom: 6px;
+  }
+  .history-item .hi-text {
+    font-size: 14px; color: var(--fg-muted); line-height: 1.4;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .history-item .hi-time {
+    position: absolute; top: 14px; right: 16px;
+    font-size: 11px; color: var(--fg-muted); opacity: 0.5;
+  }
+
+  /* Stats Bar */
+  .stats-bar {
+    display: flex; gap: 24px; justify-content: center;
+    margin-bottom: 28px; flex-wrap: wrap;
+  }
+  .stat-item {
+    text-align: center;
+  }
+  .stat-num {
+    font-family: 'Syne', sans-serif; font-weight: 800;
+    font-size: 28px; color: var(--accent);
+  }
+  .stat-label {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 2px;
+    color: var(--fg-muted); margin-top: 2px;
+  }
+
+  /* Confetti Canvas */
+  #confetti-canvas {
+    position: fixed; inset: 0; z-index: 999; pointer-events: none;
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .cat-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .cat-card { padding: 14px 8px; }
+    .cat-icon { font-size: 22px; }
+    .cat-name { font-size: 11px; }
+    .params-panel { padding: 16px; gap: 14px; }
+    .joke-stage { padding: 28px 20px; }
+    .joke-text { font-size: 17px; }
+    .joke-punchline { font-size: 19px; }
+    .gen-btn { padding: 14px 36px; font-size: 14px; }
+    header { padding: 28px 16px 12px; }
+  }
+
+  /* Reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-layer">
+  <div class="blob"></div>
+  <div class="blob"></div>
+  <div class="blob"></div>
+</div>
+
+<canvas id="confetti-canvas"></canvas>
+
+<div class="marquee-wrap" aria-hidden="true">
+  <div class="marquee-text">
+    <span>Joke Forge AI</span><span>&#9733;</span>
+    <span>Parameterized Humor Engine</span><span>&#9733;</span>
+    <span>Niche Comedy Generator</span><span>&#9733;</span>
+    <span>Laugh On Demand</span><span>&#9733;</span>
+    <span>Customizable Joke Bot</span><span>&#9733;</span>
+    <span>Joke Forge AI</span><span>&#9733;</span>
+    <span>Parameterized Humor Engine</span><span>&#9733;</span>
+    <span>Niche Comedy Generator</span><span>&#9733;</span>
+    <span>Laugh On Demand</span><span>&#9733;</span>
+    <span>Customizable Joke Bot</span><span>&#9733;</span>
+  </div>
+</div>
+
+<header>
+  <div class="logo">JOKE FORGE</div>
+  <p class="subtitle">AI-Powered Parameterized Humor Engine</p>
+</header>
+
+<main class="container">
+  <!-- Stats -->
+  <div class="stats-bar">
+    <div class="stat-item">
+      <div class="stat-num" id="stat-generated">0</div>
+      <div class="stat-label">Generated</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" id="stat-liked">0</div>
+      <div class="stat-label">Liked</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" id="stat-streak">0</div>
+      <div class="stat-label">Streak</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" id="stat-score">--</div>
+      <div class="stat-label">Score</div>
+    </div>
+  </div>
+
+  <!-- Category Selection -->
+  <div class="section-label">Select Category</div>
+  <div class="cat-grid" id="cat-grid" role="radiogroup" aria-label="Joke categories"></div>
+
+  <!-- Parameters -->
+  <div class="section-label">Fine-Tune Parameters</div>
+  <div class="params-panel">
+    <div class="param-group">
+      <label>Length</label>
+      <div class="param-btns" data-param="length">
+        <button class="param-btn active" data-value="short">Short</button>
+        <button class="param-btn" data-value="medium">Medium</button>
+        <button class="param-btn" data-value="long">Long</button>
+      </div>
+    </div>
+    <div class="param-group">
+      <label>Intensity</label>
+      <div class="param-btns" data-param="intensity">
+        <button class="param-btn active" data-value="mild">Mild</button>
+        <button class="param-btn" data-value="medium">Medium</button>
+        <button class="param-btn" data-value="spicy">Spicy</button>
+      </div>
+    </div>
+    <div class="param-group">
+      <label>Style</label>
+      <div class="param-btns" data-param="style">
+        <button class="param-btn active" data-value="clever">Clever</button>
+        <button class="param-btn" data-value="silly">Silly</button>
+        <button class="param-btn" data-value="dry">Dry</button>
+        <button class="param-btn" data-value="absurd">Absurd</button>
+      </div>
+    </div>
+    <div class="param-group">
+      <label>Sub-Topic</label>
+      <select class="sub-select" id="sub-topic" aria-label="Sub-topic selection">
+        <option value="random">Surprise Me</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Generate Button -->
+  <div class="gen-btn-wrap">
+    <button class="gen-btn" id="gen-btn" aria-label="Generate joke">
+      <span><i class="fa-solid fa-bolt"></i>&ensp;Forge a Joke</span>
+    </button>
+  </div>
+
+  <!-- Joke Stage -->
+  <div class="joke-stage" id="joke-stage">
+    <div class="corner-tag" id="corner-tag"></div>
+    <div class="joke-placeholder" id="joke-placeholder">
+      <i class="fa-solid fa-wand-magic-sparkles"></i>
+      <p>Pick a category, tweak the dials, and hit forge.<br>Your joke will appear here.</p>
+    </div>
+    <div class="joke-content" id="joke-content">
+      <div class="joke-text" id="joke-setup"></div>
+      <div class="joke-punchline" id="joke-punchline"></div>
+      <div class="joke-actions" id="joke-actions">
+        <button class="action-btn laugh-btn" id="laugh-btn" aria-label="Laugh track">
+          <i class="fa-solid fa-face-laugh-squint"></i> Laugh Track
+        </button>
+        <button class="action-btn" id="like-btn" aria-label="Like joke">
+          <i class="fa-solid fa-thumbs-up"></i> Funny
+        </button>
+        <button class="action-btn" id="dislike-btn" aria-label="Dislike joke">
+          <i class="fa-solid fa-thumbs-down"></i> Nope
+        </button>
+        <button class="action-btn" id="copy-btn" aria-label="Copy joke">
+          <i class="fa-solid fa-copy"></i> Copy
+        </button>
+        <button class="action-btn" id="share-btn" aria-label="Share joke">
+          <i class="fa-solid fa-share-nodes"></i> Share
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="history-section">
+    <button class="history-toggle" id="history-toggle" aria-expanded="false">
+      <i class="fa-solid fa-chevron-down"></i> Joke History
+      <span id="history-count" style="opacity:0.5;"></span>
+    </button>
+    <div class="history-list" id="history-list" role="list"></div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ==========================================
+// JOKE DATABASE — Parameterized humor engine
+// ==========================================
+const CATEGORIES = {
+  programming: {
+    name: 'Programming',
+    icon: '<i class="fa-solid fa-code" style="color:#4ae8c4"></i>',
+    subs: ['Random', 'JavaScript', 'Python', 'Bugs', 'Algorithms', 'Databases', 'DevOps']
+  },
+  science: {
+    name: 'Science',
+    icon: '<i class="fa-solid fa-atom" style="color:#a78bfa"></i>',
+    subs: ['Random', 'Physics', 'Chemistry', 'Biology', 'Math', 'Astronomy']
+  },
+  food: {
+    name: 'Food',
+    icon: '<i class="fa-solid fa-pizza-slice" style="color:#f5a623"></i>',
+    subs: ['Random', 'Pizza', 'Coffee', 'Sushi', 'Baking', 'Fast Food']
+  },
+  animals: {
+    name: 'Animals',
+    icon: '<i class="fa-solid fa-paw" style="color:#ff6b4a"></i>',
+    subs: ['Random', 'Cats', 'Dogs', 'Ducks', 'Dolphins', 'Penguins']
+  },
+  office: {
+    name: 'Office',
+    icon: '<i class="fa-solid fa-briefcase" style="color:#60a5fa"></i>',
+    subs: ['Random', 'Meetings', 'Emails', 'Boss', 'Commute', 'HR']
+  },
+  dad: {
+    name: 'Dad Jokes',
+    icon: '<i class="fa-solid fa-user-tie" style="color:#fbbf24"></i>',
+    subs: ['Random', 'Puns', 'Wordplay', 'Groaners', 'One-Liners']
+  },
+  dark: {
+    name: 'Dark',
+    icon: '<i class="fa-solid fa-skull" style="color:#94a3b8"></i>',
+    subs: ['Random', 'Existential', 'Grim', 'Sarcastic', 'Philosophical']
+  },
+  tech: {
+    name: 'Tech',
+    icon: '<i class="fa-solid fa-microchip" style="color:#34d399"></i>',
+    subs: ['Random', 'AI', 'Smartphones', 'Internet', 'Gadgets', 'Social Media']
+  }
+};
+
+// Joke templates with parameter markers: {sub}, {intensity_adj}, {style_modifier}
+const JOKE_DB = {
+  programming: {
+    javascript: [
+      { setup: "Why do JavaScript developers wear glasses?", punch: "Because they can't C#.", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "How many JavaScript programmers does it take to change a light bulb?", punch: "None. That's a hardware problem.", length: 'short', intensity: 'mild', style: 'dry' },
+      { setup: "A SQL query walks into a bar, sees two tables, and asks...", punch: "'Can I JOIN you?'", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "Why was the JavaScript developer sad?", punch: "Because he didn't Node how to Express himself.", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "What's the object-oriented way to become wealthy?", punch: "Inheritance.", length: 'short', intensity: 'mild', style: 'dry' },
+      { setup: "A programmer's wife tells him: 'Go to the store and buy a loaf of bread. If they have eggs, buy a dozen.'", punch: "He comes home with 12 loaves of bread.\n\nShe said, 'Why did you buy 12 loaves?!'\nHe said, 'They had eggs.'", length: 'long', intensity: 'mild', style: 'clever' },
+      { setup: "Why do programmers prefer dark mode?", punch: "Because light attracts bugs.", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "There are only 10 types of people in this world...", punch: "Those who understand binary, and those who don't.", length: 'short', intensity: 'mild', style: 'dry' },
+      { setup: "A junior dev asks: 'What's the best thing about UDP jokes?'", punch: "I don't care if you get them or not.", length: 'short', intensity: 'medium', style: 'dry' },
+      { setup: "Why did the developer go broke?", punch: "Because he used up all his cache.", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "What did the router say to the doctor?", punch: "'It hurts when IP.'", length: 'short', intensity: 'mild', style: 'silly' },
+      { setup: "A QA engineer walks into a bar. Orders 1 beer. Orders 0 beers. Orders 99999999 beers. Orders -1 beers. Orders a lizard. Orders NULL beers.", punch: "First real customer walks in and asks where the bathroom is.\nThe bar bursts into flames.", length: 'long', intensity: 'medium', style: 'absurd' },
+      { setup: "Why do Java developers wear glasses?", punch: "Because they can't C#... wait, that was the JavaScript one.\n\nActually, Java devs wear glasses because they can't see sharp without them.", length: 'medium', intensity: 'mild', style: 'dry' },
+      { setup: "What's a programmer's favorite hangout place?", punch: "Foo Bar.", length: 'short', intensity: 'mild', style: 'silly' },
+    ],
+    python: [
+      { setup: "Why do Python programmers have low self-esteem?", punch: "They're constantly comparing themselves to others.", length: 'short', intensity: 'medium', style: 'clever' },
+      { setup: "How do you comfort a JavaScript bug?", punch: "You console it.\n\nHow do you comfort a Python bug?\nYou don't. It's a feature.", length: 'medium', intensity: 'mild', style: 'dry' },
+      { setup: "Why did the Python programmer get fired?", punch: "He kept using 'import antigravity' and floating away from his desk.", length: 'short', intensity: 'silly', style: 'silly' },
+      { setup: "What's a Python snake's favorite meal?", punch: "Mouse clicks.", length: 'short', intensity: 'silly', style: 'silly' },
+    ],
+    bugs: [
+      { setup: "It works on my machine!", punch: "Then we'll ship your machine.", length: 'short', intensity: 'spicy', style: 'dry' },
+      { setup: "A product manager walks into a bar and says 'That bug isn't reproducible.'", punch: "The bug reproduces perfectly every time, just not when anyone's watching.\n\nIt's the Heisenbug.", length: 'medium', intensity: 'medium', style: 'clever' },
+      { setup: "What's the difference between a bug and a feature?", punch: "A feature is a bug that made it to production with a good marketing team.", length: 'short', intensity: 'spicy', style: 'dry' },
+      { setup: "99 little bugs in the code.\n99 little bugs.\nTake one down, patch it around...", punch: "127 little bugs in the code.", length: 'short', intensity: 'mild', style: 'clever' },
+    ],
+    algorithms: [
+      { setup: "Why did the algorithm break up with the hash table?", punch: "Too many collisions in their relationship.", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "A bubble sort and a quick sort walk into a bar.\nThe bartender says, 'What'll it be?'", punch: "Bubble sort says, 'I'll start with one, then compare with the next...'\nQuick sort says, 'Pivot. Drink. Done.'", length: 'medium', intensity: 'mild', style: 'clever' },
+    ],
+    databases: [
+      { setup: "What did the database say when it got dumped?", punch: "'I feel so SELECTED.'", length: 'short', intensity: 'mild', style: 'silly' },
+      { setup: "Why did the database administrator leave his wife?", punch: "She had too many relations.", length: 'short', intensity: 'spicy', style: 'clever' },
+    ],
+    devops: [
+      { setup: "How many DevOps engineers does it take to change a light bulb?", punch: "None. They automate the darkness and call it a feature.", length: 'short', intensity: 'medium', style: 'dry' },
+      { setup: "What's a DevOps engineer's favorite horror movie?", punch: "'It: Chapter Deploy.'", length: 'short', intensity: 'mild', style: 'silly' },
+    ],
+    random: [] // will be filled from subs
+  },
+  science: {
+    physics: [
+      { setup: "A neutron walks into a bar and asks, 'How much for a drink?'", punch: "The bartender replies, 'For you, no charge.'", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "Why can't you trust an atom?", punch: "They make up everything.", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "Einstein, Newton, and Pascal play hide and seek.\nEinstein counts. Pascal runs and hides.\nNewton draws a 1-meter square on the ground and stands in it.", punch: "Einstein finishes counting: 'Found you, Newton!'\nNewton: 'No, you found Pascal. I'm one Newton per square meter.'", length: 'long', intensity: 'mild', style: 'clever' },
+      { setup: "What did one tectonic plate say when it bumped into another?", punch: "'Sorry, my fault.'", length: 'short', intensity: 'mild', style: 'silly' },
+      { setup: "Why did Schrödinger's cat get kicked out of the comedy club?", punch: "It was simultaneously funny and not funny, and nobody could tell until the punchline was observed.", length: 'medium', intensity: 'medium', style: 'absurd' },
+    ],
+    chemistry: [
+      { setup: "I told a chemistry joke once...", punch: "There was no reaction.", length: 'short', intensity: 'mild', style: 'dry' },
+      { setup: "What do you do with a dead chemist?", punch: "Barium.", length: 'short', intensity: 'spicy', style: 'clever' },
+      { setup: "Why did the chemist stare at the periodic table all day?", punch: "He was looking for a good element of surprise.", length: 'short', intensity: 'mild', style: 'silly' },
+      { setup: "If you're not part of the solution...", punch: "You're part of the precipitate.", length: 'short', intensity: 'mild', style: 'clever' },
+    ],
+    biology: [
+      { setup: "Why did the biologist break up with the physicist?", punch: "There was no chemistry.", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "What's the difference between a biologist and a comedian?", punch: "A biologist actually understands cell division.\n\nA comedian just splits the audience.", length: 'medium', intensity: 'medium', style: 'dry' },
+    ],
+    math: [
+      { setup: "Why was the equal sign so humble?", punch: "Because it knew it wasn't less than or greater than anyone else.", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "Parallel lines have so much in common.", punch: "It's a shame they'll never meet.", length: 'short', intensity: 'mild', style: 'dry' },
+      { setup: "A statistician is drowning in a river with an average depth of 3 feet.", punch: "RIP.", length: 'short', intensity: 'spicy', style: 'dry' },
+      { setup: "Why did the mathematician name his dog Cauchy?", punch: "Because it left a residue at every pole.", length: 'short', intensity: 'medium', style: 'clever' },
+    ],
+    astronomy: [
+      { setup: "Why don't scientists trust atoms?", punch: "They make up everything.\n\nWhy don't scientists trust astronomers?\nThey're always spacing out.", length: 'medium', intensity: 'mild', style: 'silly' },
+      { setup: "What did the black hole say to the neutron star?", punch: "'I find you extremely attractive.'", length: 'short', intensity: 'mild', style: 'clever' },
+    ],
+    random: []
+  },
+  food: {
+    pizza: [
+      { setup: "What's a pizza's favorite movie?", punch: "Pie Hard.", length: 'short', intensity: 'mild', style: 'silly' },
+      { setup: "Why did the pizza go to the doctor?", punch: "It felt crusty.", length: 'short', intensity: 'mild', style: 'silly' },
+      { setup: "What does a pizza say when it introduces itself?", punch: "'Slice to meet you.'", length: 'short', intensity: 'mild', style: 'silly' },
+      { setup: "I ordered a pizza last night.", punch: "The delivery guy asked if I wanted it cut into 8 or 12 slices.\nI said 8. I can't eat 12.", length: 'medium', intensity: 'mild', style: 'dry' },
+    ],
+    coffee: [
+      { setup: "Why did the coffee file a police report?", punch: "It got mugged.", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "How does a coffee shop owner sleep at night?", punch: "They don't. They espresso themselves all day.", length: 'short', intensity: 'mild', style: 'silly' },
+      { setup: "What's coffee's favorite type of insurance?", punch: "Premium.", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "I told my barista a joke about espresso.", punch: "It was so strong, it kept me up all night replaying it.", length: 'short', intensity: 'mild', style: 'dry' },
+    ],
+    sushi: [
+      { setup: "What did the sushi say to the bee?", punch: "'Wasabi!'", length: 'short', intensity: 'mild', style: 'silly' },
+      { setup: "Why don't sushi rolls ever win at poker?", punch: "They always fold.", length: 'short', intensity: 'mild', style: 'clever' },
+    ],
+    baking: [
+      { setup: "Why did the baker get a second job?", punch: "Because he kneaded the dough.", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "What's a baker's favorite Beatles song?", punch: "'All You Knead Is Love.'", length: 'short', intensity: 'mild', style: 'silly' },
+    ],
+    'fast food': [
+      { setup: "I'm on a seafood diet.", punch: "I see food and I eat it.", length: 'short', intensity: 'mild', style: 'dry' },
+      { setup: "What do you call a fake noodle?", punch: "An impasta.", length: 'short', intensity: 'mild', style: 'silly' },
+      { setup: "Why did the hamburger go to the gym?", punch: "To get better buns.", length: 'short', intensity: 'mild', style: 'silly' },
+    ],
+    random: []
+  },
+  animals: {
+    cats: [
+      { setup: "What's a cat's favorite color?", punch: "Purrr-ple.", length: 'short', intensity: 'mild', style: 'silly' },
+      { setup: "Why was the cat sitting on the computer?", punch: "To keep an eye on the mouse.", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "What do you call a pile of cats?", punch: "A meow-ntain.", length: 'short', intensity: 'mild', style: 'silly' },
+      { setup: "A cat walks into a bar and orders a drink.\nThe bartender says, 'That'll be $5.'", punch: "The cat says, 'Put it on my tab... or don't. I'll knock it off anyway.'", length: 'medium', intensity: 'mild', style: 'dry' },
+    ],
+    dogs: [
+      { setup: "Why do dogs always race to the door when the doorbell rings?", punch: "Because it's almost never for them.", length: 'short', intensity: 'medium', style: 'dry' },
+      { setup: "What do you call a magic dog?", punch: "A Labracadabrador.", length: 'short', intensity: 'mild', style: 'silly' },
+      { setup: "Why did the dog cross the road?", punch: "To get to the barking lot.", length: 'short', intensity: 'mild', style: 'silly' },
+    ],
+    ducks: [
+      { setup: "What do ducks say when they go shopping?", punch: "'Put it on my bill.'", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "Why do ducks fly south for the winter?", punch: "Because it's too far to waddle.", length: 'short', intensity: 'mild', style: 'dry' },
+    ],
+    dolphins: [
+      { setup: "Why don't dolphins make good comedians?", punch: "Their timing is always a little fishy.", length: 'short', intensity: 'mild', style: 'dry' },
+      { setup: "What did the dolphin say when it got a bad grade?", punch: "'I'll do better next porpoise.'", length: 'short', intensity: 'mild', style: 'silly' },
+    ],
+    penguins: [
+      { setup: "Why don't penguins like talking to strangers?", punch: "They find it hard to break the ice.", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "What do penguins wear on their feet?", punch: "Nothing — they're already in their tuxedos.", length: 'short', intensity: 'mild', style: 'dry' },
+    ],
+    random: []
+  },
+  office: {
+    meetings: [
+      { setup: "How many meetings does it take to change a light bulb?", punch: "We've formed a task force to investigate the bulb situation. Updates in next week's sync.", length: 'medium', intensity: 'medium', style: 'dry' },
+      { setup: "A meeting is an event where minutes are kept and hours are lost.", punch: "And that's not a joke. That's a corporate value statement.", length: 'short', intensity: 'spicy', style: 'dry' },
+    ],
+    emails: [
+      { setup: "What's the best way to end a passive-aggressive email?", punch: "'Best,'\n\nNo name. Just 'Best.' Like a threat.", length: 'short', intensity: 'spicy', style: 'dry' },
+      { setup: "I have 2,847 unread emails.", punch: "And I'm going to keep it that way as a power move.", length: 'short', intensity: 'medium', style: 'dry' },
+    ],
+    boss: [
+      { setup: "My boss told me to have a good day...", punch: "So I went home.", length: 'short', intensity: 'spicy', style: 'dry' },
+      { setup: "Boss: 'We need to talk about your attitude.'\nMe: 'I didn't know we were measuring it.'", punch: "Boss: 'It's visibly poor.'\nMe: 'That's still better than invisibly excellent.'", length: 'medium', intensity: 'spicy', style: 'dry' },
+    ],
+    commute: [
+      { setup: "I told my coworker I have a 2-hour commute.", punch: "They said, 'That's terrible.'\nI said, 'No, that's each way.'\nThey stopped talking to me.", length: 'medium', intensity: 'medium', style: 'dry' },
+    ],
+    hr: [
+      { setup: "HR called me in for 'unprofessional behavior.'", punch: "I asked what I did.\nThey said I responded to 'Happy Friday!' with 'We'll see.'", length: 'medium', intensity: 'medium', style: 'dry' },
+    ],
+    random: []
+  },
+  dad: {
+    puns: [
+      { setup: "I'm reading a book about anti-gravity.", punch: "It's impossible to put down.", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "Did you hear about the guy who invented the knock-knock joke?", punch: "He won the no-bell prize.", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "I used to hate facial hair...", punch: "But then it grew on me.", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "What do you call a bear with no teeth?", punch: "A gummy bear.", length: 'short', intensity: 'mild', style: 'silly' },
+    ],
+    wordplay: [
+      { setup: "I told my wife she was drawing her eyebrows too high.", punch: "She looked surprised.", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "I'm on a whiskey diet.", punch: "I've lost three days already.", length: 'short', intensity: 'medium', style: 'dry' },
+      { setup: "What do you call a factory that makes okay products?", punch: "A satisfactory.", length: 'short', intensity: 'mild', style: 'clever' },
+    ],
+    groaners: [
+      { setup: "Why couldn't the bicycle stand up by itself?", punch: "Because it was two-tired.", length: 'short', intensity: 'mild', style: 'silly' },
+      { setup: "I asked my dog what's two minus two.", punch: "He said nothing.", length: 'short', intensity: 'mild', style: 'absurd' },
+      { setup: "What did the ocean say to the beach?", punch: "Nothing, it just waved.", length: 'short', intensity: 'mild', style: 'silly' },
+    ],
+    'one-liners': [
+      { setup: "I told my doctor that I broke my arm in two places.", punch: "He told me to stop going to those places.", length: 'short', intensity: 'mild', style: 'dry' },
+      { setup: "I have a joke about time travel...", punch: "But you didn't like it.", length: 'short', intensity: 'mild', style: 'clever' },
+      { setup: "My therapist says I have a preoccupation with vengeance.", punch: "We'll see about that.", length: 'short', intensity: 'medium', style: 'dry' },
+    ],
+    random: []
+  },
+  dark: {
+    existential: [
+      { setup: "I told my psychiatrist that I feel like a nobody.", punch: "He said, 'Don't be dramatic. You're not even a somebody.'", length: 'short', intensity: 'spicy', style: 'dry' },
+      { setup: "The meaning of life is like a software license.", punch: "You don't actually read it. You just scroll to the bottom and click 'I Agree.'", length: 'medium', intensity: 'medium', style: 'clever' },
+      { setup: "What's the difference between life and a bad joke?", punch: "A bad joke eventually ends.", length: 'short', intensity: 'spicy', style: 'dry' },
+    ],
+    grim: [
+      { setup: "My grandfather has the heart of a lion...", punch: "And a lifetime ban from the local zoo.", length: 'short', intensity: 'spicy', style: 'dry' },
+      { setup: "I have a stepladder.", punch: "I never knew my real ladder.", length: 'short', intensity: 'spicy', style: 'dry' },
+      { setup: "My wife told me to stop impersonating a flamingo.", punch: "I had to put my foot down.", length: 'short', intensity: 'medium', style: 'absurd' },
+    ],
+    sarcastic: [
+      { setup: "Oh, you're a vegan? Tell me more about how you're saving the planet.", punch: "I'd love to hear it while sitting in this chair made of leather, eating this steak.", length: 'medium', intensity: 'spicy', style: 'dry' },
+      { setup: "I love positive feedback.", punch: "Said no error log, ever.", length: 'short', intensity: 'medium', style: 'dry' },
+    ],
+    philosophical: [
+      { setup: "If a tree falls in a forest and no one is around to hear it...", punch: "Did it make a sound?\n\nThe real question is: did it file a noise complaint?", length: 'medium', intensity: 'mild', style: 'absurd' },
+      { setup: "Descartes walks into a bar.\nThe bartender asks, 'Would you like a drink?'\nDescartes says, 'I think not.'", punch: "And poof — he disappeared.", length: 'medium', intensity: 'mild', style: 'clever' },
+    ],
+    random: []
+  },
+  tech: {
+    ai: [
+      { setup: "An AI walks into a bar.\nThe bartender says, 'What'll you have?'", punch: "The AI says, 'What did the last 10,000 customers order?'\n\nThe bartender says, 'That's not how this works.'\nThe AI says, 'It is now.'", length: 'long', intensity: 'medium', style: 'clever' },
+      { setup: "I asked ChatGPT to write me a joke about AI.", punch: "It wrote one so generic that it was funny by how unfunny it was.\n\nMeta-humor achieved.", length: 'medium', intensity: 'mild', style: 'dry' },
+      { setup: "What's an AI's favorite snack?", punch: "Computer chips. But only the ones with good training data.", length: 'short', intensity: 'mild', style: 'silly' },
+    ],
+    smartphones: [
+      { setup: "My phone battery lasts exactly one day.", punch: "Just like my willpower to not check it.", length: 'short', intensity: 'mild', style: 'dry' },
+      { setup: "I dropped my phone in the toilet.", punch: "Now it's a smart toilet. It auto-flushes when it detects a bad text.", length: 'short', intensity: 'medium', style: 'absurd' },
+    ],
+    internet: [
+      { setup: "The internet is down at my house.", punch: "I had to actually talk to my family.\n\nThey seem nice.", length: 'short', intensity: 'medium', style: 'dry' },
+      { setup: "I tried to look up 'how to fix a slow internet connection.'", punch: "The page never loaded.", length: 'short', intensity: 'mild', style: 'dry' },
+    ],
+    gadgets: [
+      { setup: "I bought a smart fridge.", punch: "It judges me every time I open it at 2 AM.\n\nI didn't pay $3,000 to be parented by an appliance.", length: 'medium', intensity: 'medium', style: 'dry' },
+      { setup: "What's a gadget's least favorite exercise?", punch: "Scrolling. Oh wait, that's all they do.", length: 'short', intensity: 'mild', style: 'silly' },
+    ],
+    'social media': [
+      { setup: "I posted a joke on social media.", punch: "Zero likes.\n\nI posted a picture of my lunch.\n500 likes.\n\nI have now pivoted to food photography.", length: 'medium', intensity: 'medium', style: 'dry' },
+      { setup: "Social media in one sentence:", punch: "People you've never met arguing about things that don't matter, while you watch.", length: 'short', intensity: 'spicy', style: 'dry' },
+    ],
+    random: []
+  }
+};
+
+// Fill random pools from sub-categories
+Object.keys(JOKE_DB).forEach(cat => {
+  const pool = JOKE_DB[cat].random;
+  Object.keys(JOKE_DB[cat]).forEach(sub => {
+    if (sub !== 'random') {
+      pool.push(...JOKE_DB[cat][sub]);
+    }
+  });
+});
+
+// ==========================================
+// APP STATE
+// ==========================================
+let state = {
+  category: 'programming',
+  subTopic: 'random',
+  length: 'short',
+  intensity: 'mild',
+  style: 'clever',
+  history: [],
+  stats: { generated: 0, liked: 0, streak: 0, totalScore: 0, scoreCount: 0 },
+  currentJoke: null,
+  isGenerating: false
+};
+
+// ==========================================
+// DOM REFERENCES
+// ==========================================
+const catGrid = document.getElementById('cat-grid');
+const subSelect = document.getElementById('sub-topic');
+const genBtn = document.getElementById('gen-btn');
+const jokeStage = document.getElementById('joke-stage');
+const jokePlaceholder = document.getElementById('joke-placeholder');
+const jokeContent = document.getElementById('joke-content');
+const jokeSetup = document.getElementById('joke-setup');
+const jokePunchline = document.getElementById('joke-punchline');
+const jokeActions = document.getElementById('joke-actions');
+const cornerTag = document.getElementById('corner-tag');
+const likeBtn = document.getElementById('like-btn');
+const dislikeBtn = document.getElementById('dislike-btn');
+const copyBtn = document.getElementById('copy-btn');
+const shareBtn = document.getElementById('share-btn');
+const laughBtn = document.getElementById('laugh-btn');
+const historyToggle = document.getElementById('history-toggle');
+const historyList = document.getElementById('history-list');
+const historyCount = document.getElementById('history-count');
+const toast = document.getElementById('toast');
+
+// ==========================================
+// INITIALIZATION
+// ==========================================
+function init() {
+  renderCategories();
+  renderSubTopics();
+  bindParams();
+  bindActions();
+  updateStats();
+}
+
+function renderCategories() {
+  catGrid.innerHTML = '';
+  Object.entries(CATEGORIES).forEach(([key, cat]) => {
+    const card = document.createElement('div');
+    card.className = `cat-card${key === state.category ? ' active' : ''}`;
+    card.setAttribute('role', 'radio');
+    card.setAttribute('aria-checked', key === state.category);
+    card.setAttribute('tabindex', '0');
+    card.innerHTML = `<span class="cat-icon">${cat.icon}</span><span class="cat-name">${cat.name}</span>`;
+    card.addEventListener('click', () => selectCategory(key));
+    card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectCategory(key); } });
+    catGrid.appendChild(card);
+  });
+}
+
+function selectCategory(key) {
+  state.category = key;
+  state.subTopic = 'random';
+  renderCategories();
+  renderSubTopics();
+}
+
+function renderSubTopics() {
+  const subs = CATEGORIES[state.category].subs;
+  subSelect.innerHTML = '';
+  subs.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.toLowerCase();
+    opt.textContent = s === 'Random' ? 'Surprise Me' : s;
+    subSelect.appendChild(opt);
+  });
+  subSelect.value = 'random';
+}
+
+function bindParams() {
+  // Length, Intensity, Style buttons
+  document.querySelectorAll('.param-btns').forEach(group => {
+    const param = group.dataset.param;
+    group.querySelectorAll('.param-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        group.querySelectorAll('.param-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state[param] = btn.dataset.value;
+      });
+    });
+  });
+
+  subSelect.addEventListener('change', () => {
+    state.subTopic = subSelect.value;
+  });
+}
+
+function bindActions() {
+  genBtn.addEventListener('click', generateJoke);
+
+  likeBtn.addEventListener('click', () => {
+    if (!state.currentJoke) return;
+    if (likeBtn.classList.contains('liked')) return;
+    likeBtn.classList.add('liked');
+    dislikeBtn.classList.remove('disliked');
+    state.stats.liked++;
+    state.stats.streak++;
+    state.stats.totalScore += 10;
+    state.stats.scoreCount++;
+    updateStats();
+    fireConfetti();
+    showToast('Rated: Funny! +10 points');
+  });
+
+  dislikeBtn.addEventListener('click', () => {
+    if (!state.currentJoke) return;
+    if (dislikeBtn.classList.contains('disliked')) return;
+    dislikeBtn.classList.add('disliked');
+    likeBtn.classList.remove('liked');
+    state.stats.streak = 0;
+    state.stats.totalScore += 2;
+    state.stats.scoreCount++;
+    updateStats();
+    showToast('Rated: Nope. Streak reset.');
+  });
+
+  copyBtn.addEventListener('click', () => {
+    if (!state.currentJoke) return;
+    const text = state.currentJoke.setup + '\n' + state.currentJoke.punch;
+    navigator.clipboard.writeText(text).then(() => showToast('Joke copied to clipboard!'));
+  });
+
+  shareBtn.addEventListener('click', () => {
+    if (!state.currentJoke) return;
+    const text = state.currentJoke.setup + '\n' + state.currentJoke.punch + '\n\n— Joke Forge AI';
+    if (navigator.share) {
+      navigator.share({ title: 'Joke from Joke Forge', text });
+    } else {
+      navigator.clipboard.writeText(text).then(() => showToast('Joke copied for sharing!'));
+    }
+  });
+
+  laughBtn.addEventListener('click', playLaughTrack);
+
+  historyToggle.addEventListener('click', () => {
+    const isOpen = historyList.classList.toggle('open');
+    historyToggle.classList.toggle('open', isOpen);
+    historyToggle.setAttribute('aria-expanded', isOpen);
+  });
+}
+
+// ==========================================
+// JOKE GENERATION ENGINE
+// ==========================================
+function generateJoke() {
+  if (state.isGenerating) return;
+  state.isGenerating = true;
+  genBtn.classList.add('loading');
+
+  // Simulate AI "thinking" delay
+  const delay = 400 + Math.random() * 800;
+  setTimeout(() => {
+    const joke = findJoke();
+    state.isGenerating = false;
+    genBtn.classList.remove('loading');
+
+    if (!joke) {
+      showToast('No joke matches those parameters. Try different settings!');
+      return;
+    }
+
+    state.currentJoke = joke;
+    state.stats.generated++;
+    state.stats.scoreCount === 0 ? null : null;
+    updateStats();
+    displayJoke(joke);
+    addToHistory(joke);
+  }, delay);
+}
+
+function findJoke() {
+  const cat = state.category;
+  const sub = state.subTopic === 'random' ? 'random' : state.subTopic;
+  const pool = JOKE_DB[cat]?.[sub] || JOKE_DB[cat]?.random || [];
+
+  // Filter by parameters
+  let candidates = pool.filter(j => {
+    if (state.length !== 'long' && j.length === 'long' && state.length === 'short') return false;
+    if (state.length === 'short' && j.length === 'long') return false;
+    if (state.intensity === 'mild' && j.intensity === 'spicy') return false;
+    if (state.intensity === 'spicy' && j.intensity === 'mild') return false;
+    // Style: prefer matching, but don't exclude unless strict mismatch
+    return true;
+  });
+
+  // Prefer style matches
+  const styleMatches = candidates.filter(j => j.style === state.style);
+  if (styleMatches.length > 0) candidates = styleMatches;
+
+  // Prefer length matches
+  const lengthMatches = candidates.filter(j => j.length === state.length);
+  if (lengthMatches.length > 0) candidates = lengthMatches;
+
+  // Prefer intensity matches
+  const intensityMatches = candidates.filter(j => j.intensity === state.intensity);
+  if (intensityMatches.length > 0) candidates = intensityMatches;
+
+  if (candidates.length === 0) return null;
+
+  // Avoid repeating the last joke
+  if (candidates.length > 1 && state.currentJoke) {
+    candidates = candidates.filter(j => j.punch !== state.currentJoke.punch);
+  }
+
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+function displayJoke(joke) {
+  jokePlaceholder.style.display = 'none';
+  jokeContent.classList.remove('visible');
+  jokeActions.classList.remove('visible');
+  likeBtn.classList.remove('liked');
+  dislikeBtn.classList.remove('disliked');
+  jokeStage.classList.add('has-joke');
+
+  cornerTag.textContent = `${CATEGORIES[state.category].name} · ${joke.length} · ${joke.style}`;
+
+  // Setup appears immediately
+  jokeSetup.textContent = joke.setup;
+  jokePunchline.innerHTML = '<span class="cursor-blink"></span>';
+
+  // Trigger reflow for animation
+  void jokeContent.offsetWidth;
+  jokeContent.classList.add('visible');
+
+  // Typewriter effect for punchline
+  const fullPunch = joke.punch;
+  let i = 0;
+  const typeInterval = setInterval(() => {
+    if (i < fullPunch.length) {
+      jokePunchline.innerHTML = fullPunch.slice(0, i + 1) + '<span class="cursor-blink"></span>';
+      i++;
+    } else {
+      clearInterval(typeInterval);
+      jokePunchline.innerHTML = fullPunch;
+      jokeActions.classList.add('visible');
+    }
+  }, 30);
+}
+
+function addToHistory(joke) {
+  const entry = {
+    setup: joke.setup,
+    punch: joke.punch,
+    category: state.category,
+    time: new Date()
+  };
+  state.history.unshift(entry);
+  if (state.history.length > 50) state.history.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  historyCount.textContent = `(${state.history.length})`;
+  historyList.innerHTML = '';
+  state.history.forEach((entry, idx) => {
+    const item = document.createElement('div');
+    item.className = 'history-item';
+    item.setAttribute('role', 'listitem');
+    item.setAttribute('tabindex', '0');
+    const timeStr = entry.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    item.innerHTML = `
+      <div class="hi-cat">${CATEGORIES[entry.category].name}</div>
+      <div class="hi-text">${entry.setup} — ${entry.punch}</div>
+      <div class="hi-time">${timeStr}</div>
+    `;
+    item.addEventListener('click', () => {
+      state.currentJoke = entry;
+      displayJoke(entry);
+      window.scrollTo({ top: jokeStage.offsetTop - 20, behavior: 'smooth' });
+    });
+    item.addEventListener('keydown', e => {
+      if (e.key === 'Enter') item.click();
+    });
+    historyList.appendChild(item);
+  });
+}
+
+// ==========================================
+// STATS
+// ==========================================
+function updateStats() {
+  document.getElementById('stat-generated').textContent = state.stats.generated;
+  document.getElementById('stat-liked').textContent = state.stats.liked;
+  document.getElementById('stat-streak').textContent = state.stats.streak;
+  const avg = state.stats.scoreCount > 0
+    ? Math.round(state.stats.totalScore / state.stats.scoreCount)
+    : '--';
+  document.getElementById('stat-score').textContent = avg;
+}
+
+// ==========================================
+// LAUGH TRACK — Web Audio API
+// ==========================================
+function playLaughTrack() {
+  if (!state.currentJoke) return;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+
+  // Generate a silly "ha ha ha" using oscillators
+  const laughNotes = [
+    { freq: 320, dur: 0.08 },
+    { freq: 400, dur: 0.08 },
+    { freq: 320, dur: 0.08 },
+    { freq: 450, dur: 0.12 },
+    { freq: 320, dur: 0.08 },
+    { freq: 400, dur: 0.08 },
+    { freq: 350, dur: 0.15 },
+    { freq: 500, dur: 0.1 },
+    { freq: 400, dur: 0.08 },
+    { freq: 320, dur: 0.2 },
+  ];
+
+  let t = ctx.currentTime;
+  laughNotes.forEach(note => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(note.freq + (Math.random() * 40 - 20), t);
+    gain.gain.setValueAtTime(0.08, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + note.dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + note.dur + 0.01);
+    t += note.dur + 0.04;
+  });
+
+  // Visual feedback
+  laughBtn.style.transform = 'scale(1.1)';
+  setTimeout(() => { laughBtn.style.transform = ''; }, 200);
+  showToast('Ha ha ha!');
+}
+
+// ==========================================
+// CONFETTI
+// ==========================================
+function fireConfetti() {
+  const canvas = document.getElementById('confetti-canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  const colors = ['#f5a623', '#ff6b4a', '#4ae8c4', '#fbbf24', '#a78bfa', '#f472b6'];
+  const particles = [];
+
+  for (let i = 0; i < 80; i++) {
+    particles.push({
+      x: canvas.width / 2 + (Math.random() - 0.5) * 200,
+      y: canvas.height / 2,
+      vx: (Math.random() - 0.5) * 16,
+      vy: Math.random() * -14 - 4,
+      w: Math.random() * 8 + 4,
+      h: Math.random() * 6 + 3,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      rotation: Math.random() * 360,
+      rotSpeed: (Math.random() - 0.5) * 12,
+      gravity: 0.25 + Math.random() * 0.15,
+      opacity: 1
+    });
+  }
+
+  let frame = 0;
+  function animate() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    let alive = false;
+
+    particles.forEach(p => {
+      p.x += p.vx;
+      p.vy += p.gravity;
+      p.y += p.vy;
+      p.rotation += p.rotSpeed;
+      p.vx *= 0.99;
+
+      if (frame > 40) p.opacity -= 0.02;
+      if (p.opacity <= 0) return;
+      alive = true;
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.rotation * Math.PI) / 180);
+      ctx.globalAlpha = Math.max(0, p.opacity);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    });
+
+    frame++;
+    if (alive && frame < 120) {
+      requestAnimationFrame(animate);
+    } else {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+  animate();
+}
+
+// ==========================================
+// TOAST
+// ==========================================
+let toastTimer;
+function showToast(msg) {
+  clearTimeout(toastTimer);
+  toast.textContent = msg;
+  toast.classList.add('show');
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+}
+
+// ==========================================
+// KEYBOARD SHORTCUT
+// ==========================================
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.target.closest('.param-btn') && !e.target.closest('.cat-card') && !e.target.closest('.history-item')) {
+    generateJoke();
+  }
+});
+
+// Resize confetti canvas
+window.addEventListener('resize', () => {
+  const canvas = document.getElementById('confetti-canvas');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+});
+
+// ==========================================
+// BOOT
+// ==========================================
+init();
+</script>
+</body>
+</html>
